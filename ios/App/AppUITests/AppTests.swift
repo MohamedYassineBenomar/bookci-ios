@@ -67,6 +67,9 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Receipt R-2026-000001"].waitForExistence(timeout: 15), "the owner is still known on the sheet")
         picture("receipt on a sheet")
         shareAndClose("a receipt")
+        app.webViews.buttons["Print"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20), "the page's own Print button works")
+        closeShare()
         closeSheet()
 
         button("QR sheet").tap()
@@ -87,7 +90,8 @@ final class AppTests: XCTestCase {
         expect("Owner dashboard")
         link("Receipt").tap()
         XCTAssertTrue(app.navigationBars["Receipt R-2026-000001"].waitForExistence(timeout: 15))
-        app.webViews.buttons["Log out"].allElementsBoundByIndex.last!.tap()
+        // The sheet's page lies over the dashboard: its "Log out" is the last one.
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Log out")).allElementsBoundByIndex.last!.tap()
         XCTAssertTrue(text("Saved Dashboards").waitForExistence(timeout: 15))
     }
 
@@ -115,24 +119,15 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(text("This device has no camera for scanning.").waitForExistence(timeout: 10))
     }
 
-    func test09AlertForANewBooking() throws {
+    func test09AlertWhileTheAppIsClosed() {
         signIn("https://bookci.app/staff/example-token")
-        let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) {
-            picture("permission for alerts")
-            allow.tap()
-        }
-        XCTAssertTrue(text("Alerts: granted").waitForExistence(timeout: 10))
-
+        allowAlerts()
         XCUIDevice.shared.press(.home)
         sleep(2)
-        let done = expectation(description: "push")
-        URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8099/push")!) { _, _, _ in done.fulfill() }.resume()
-        wait(for: [done], timeout: 60)
-        let note = springboard.staticTexts["New booking"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 20), "the alert is shown while the app is closed")
+        sendAlert()
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the alert is shown while the app is closed")
         picture("alert")
-        note.tap()
+        alert.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         XCTAssertTrue(text("Alert opened: new_booking").waitForExistence(timeout: 15), "the page is told which alert was tapped")
     }
@@ -158,7 +153,47 @@ final class AppTests: XCTestCase {
         sleep(1)
     }
 
+    func test12AlertOnALockedScreen() throws {
+        signIn("https://bookci.app/staff/example-token")
+        allowAlerts()
+        let lock = NSSelectorFromString("pressLockButton")
+        guard XCUIDevice.shared.responds(to: lock) else { throw XCTSkip("this simulator cannot be locked from a test") }
+        XCUIDevice.shared.perform(lock)
+        sleep(4)
+        picture("locked screen before the alert")
+        sendAlert()
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the alert lights up the locked screen")
+        sleep(1)
+        picture("alert on a locked screen")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        app.activate()
+    }
+
     // MARK: - Help
+
+    /// The alert as the phone shows it, on the home screen or the locked screen.
+    private var alert: XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "New booking")).firstMatch
+    }
+
+    private func allowAlerts() {
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) {
+            picture("permission for alerts")
+            allow.tap()
+        }
+        XCTAssertTrue(text("Alerts: granted").waitForExistence(timeout: 10))
+    }
+
+    /// Asks the stand-in to hand the simulator an alert, as Apple's service would.
+    private func sendAlert() {
+        let done = expectation(description: "push")
+        URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8099/push")!) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 60)
+    }
 
     private func startClean() {
         app.launchArguments = []
@@ -188,6 +223,11 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the share sheet opens for " + what)
         sleep(1)
         picture("share " + what)
+        closeShare()
+    }
+
+    private func closeShare() {
+        let sheet = app.otherElements["ActivityListView"]
         let close = sheet.buttons["Close"].exists ? sheet.buttons["Close"] : sheet.buttons["header.closeButton"]
         if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))

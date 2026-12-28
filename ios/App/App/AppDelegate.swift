@@ -15,6 +15,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
+            Messaging.messaging().delegate = self
             alertsAvailable = true
         }
         return true
@@ -31,6 +32,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // MARK: - Booking alerts
 
     /// Apple gives the phone's own token; the BookCi server needs the Firebase one, so that is what the pages get.
+    /// The server addresses every phone by its Firebase token, as it does for the Android app. Firebase's newer way
+    /// (installation IDs, `register(completion:)`) is off by default and needs the server to change first, so the
+    /// two "deprecated" notes of the compiler here are expected.
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         guard alertsAvailable else {
             alertsFailed(AlertsError.notConfigured)
@@ -52,6 +56,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     private func alertsFailed(_ error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+}
+
+extension AppDelegate: MessagingDelegate {
+    /// Firebase replaces a phone's token from time to time. The page that is open registers the new one at once;
+    /// otherwise the next dashboard that is opened does.
+    func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
+        guard let token = fcmToken else { return }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.isRegisteredForRemoteNotifications else { return }
+            NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: token)
+        }
     }
 }
 

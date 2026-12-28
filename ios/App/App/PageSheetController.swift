@@ -3,7 +3,7 @@ import WebKit
 
 /// A page of BookCi on a sheet over the current one: receipts, QR sheets to print, "Preview my business".
 /// Its share button prints, saves or sends the document as a PDF.
-final class PageSheetController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+final class PageSheetController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private let request: URLRequest
     private weak var screen: PagesViewController?
     private var webView: WKWebView!
@@ -34,6 +34,11 @@ final class PageSheetController: UIViewController, WKNavigationDelegate, WKUIDel
         // The same cookies as the pages under it, so that the owner need not unlock the dashboard again.
         let configuration = WKWebViewConfiguration()
         configuration.applicationNameForUserAgent = screen?.webView?.configuration.applicationNameForUserAgent
+        // A page's own "Print" button does nothing in a web view of the iPhone: it opens the share sheet too.
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.print = function () { window.webkit.messageHandlers.print.postMessage(''); };",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        configuration.userContentController.add(self, name: "print")
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -60,6 +65,18 @@ final class PageSheetController: UIViewController, WKNavigationDelegate, WKUIDel
 
     @objc private func close() {
         dismiss(animated: true)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // The web view holds on to its message handler: let go of it, or the sheet would stay in memory.
+        if isBeingDismissed || navigationController?.isBeingDismissed == true {
+            webView.configuration.userContentController.removeScriptMessageHandler(forName: "print")
+        }
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "print", message.frameInfo.isMainFrame, presentedViewController == nil { share() }
     }
 
     // MARK: - Links

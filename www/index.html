@@ -97,6 +97,7 @@
     .status-msg.err{color:#F43F5E}
     .saved{padding:14px;background:#1A1F2C;border:1px solid rgba(255,255,255,.08);border-radius:12px;margin-bottom:14px;display:none}
     .saved-title{font-size:11px;font-weight:700;color:#70708A;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+    .saved-note{font-size:13px;color:#9C9CB2;line-height:1.4;margin-top:8px}
     .saved-item{
       display:flex;align-items:center;justify-content:space-between;
       padding:10px 12px;border-radius:8px;cursor:pointer;
@@ -195,6 +196,7 @@
       <div id="savedSection" class="saved">
         <div class="saved-title">Saved Dashboards</div>
         <div id="savedList"></div>
+        <div class="saved-note">This phone gets the alerts of these dashboards. Remove one to stop its alerts.</div>
       </div>
 
       <div id="addForm">
@@ -491,6 +493,7 @@
     }
 
     function saveDashboard(role, token) {
+      localStorage.setItem(FORGET_KEY, JSON.stringify(getForget().filter(function(t) { return t !== token; })));
       var list = getSaved();
       if (list.some(function(x) { return x.role === role && x.token === token; })) return;
       list.unshift({ role: role, token: token, label: role.charAt(0).toUpperCase() + role.slice(1) + ' Dashboard' });
@@ -542,9 +545,39 @@
 
     function removeSaved(i) {
       var list = getSaved();
-      list.splice(i, 1);
+      var gone = list.splice(i, 1)[0];
       setSaved(list);
       renderSaved();
+      if (gone) stopAlerts(gone.token);
+    }
+
+    // ── A removed dashboard must no longer send alerts to this phone ──
+    var FORGET_KEY = 'bookci_forget';
+    function getForget() {
+      try { return JSON.parse(localStorage.getItem(FORGET_KEY)) || []; } catch(e) { return []; }
+    }
+    function stopAlerts(roleToken) {
+      var waiting = getForget();
+      if (waiting.indexOf(roleToken) < 0) waiting.push(roleToken);
+      localStorage.setItem(FORGET_KEY, JSON.stringify(waiting.slice(-20)));
+      sendForget();
+    }
+    // Tried again at every start until the server has heard it (the phone may be offline now).
+    function sendForget() {
+      var device = pushToken || localStorage.getItem(PUSH_TOKEN_KEY);
+      if (!device) { localStorage.removeItem(FORGET_KEY); return; }
+      getForget().forEach(function(roleToken) {
+        var stillSaved = getSaved().some(function(x) { return x.token === roleToken; });
+        var done = function() {
+          localStorage.setItem(FORGET_KEY, JSON.stringify(getForget().filter(function(t) { return t !== roleToken; })));
+        };
+        if (stillSaved) { done(); return; }
+        fetch(BASE + '/api/device-token/unregister', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: device, role_token: roleToken })
+        }).then(function(r) { if (r.ok) done(); }).catch(function() {});
+      });
     }
 
     function esc(s) {
@@ -696,6 +729,7 @@
     bringBackSaved().then(function() {
       var isLogout = new URLSearchParams(window.location.search).get('logout') === '1';
       var list = getSaved();
+      sendForget();
       setTimeout(function() { initPush(); setupAppStateListener(); }, 500);
       if (list.length && !isLogout) {
         // Somebody who works with BookCi goes straight to the last dashboard

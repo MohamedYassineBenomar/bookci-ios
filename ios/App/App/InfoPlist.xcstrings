@@ -1,0 +1,125 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يستخدم BookCi الكاميرا لمسح رمز QR الخاص بـ BookCi ولالتقاط صور لنشاطك التجاري وخدماته."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi fa servir la càmera per escanejar un codi QR de BookCi i per fer fotos del teu negoci i dels seus serveis."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi bruger kameraet til at scanne en BookCi-QR-kode og til at tage billeder af din forretning og dens ydelser."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi nutzt die Kamera, um einen BookCi-QR-Code zu scannen und Fotos deines Geschäfts und seiner Leistungen aufzunehmen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi uses the camera to scan a BookCi QR code and to take photos of your business and its services."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi usa la cámara para escanear un código QR de BookCi y para hacer fotos de tu negocio y sus servicios."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi käyttää kameraa BookCi-QR-koodin lukemiseen sekä yrityksesi ja sen palveluiden kuvaamiseen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi utilise l’appareil photo pour scanner un QR code BookCi et pour prendre des photos de votre établissement et de ses services."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi कैमरे का उपयोग BookCi QR कोड स्कैन करने और आपके व्यवसाय और उसकी सेवाओं की फ़ोटो लेने के लिए करता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi memakai kamera untuk memindai kode QR BookCi dan mengambil foto usaha serta layanan Anda."
+          }
+        },
+        "is": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi notar myndavélina til að skanna QR-kóða frá BookCi og til að taka myndir af fyrirtækinu þínu og þjónustu þess."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi usa la fotocamera per scansionare un codice QR di BookCi e per fare foto della tua attività e dei suoi servizi."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi bruker kameraet til å skanne en BookCi-QR-kode og til å ta bilder av bedriften din og tjenestene."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi gebruikt de camera om een BookCi-QR-code te scannen en foto’s van je zaak en diensten te maken."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O BookCi usa a câmera para ler um código QR do BookCi e para tirar fotos do seu negócio e dos seus serviços."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi использует камеру, чтобы сканировать QR-код BookCi и делать фотографии вашего бизнеса и услуг."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi, BookCi QR kodunu taramak ve işletmenizin ve hizmetlerinizin fotoğraflarını çekmek için kamerayı kullanır."
+          }
+        },
+        "uz": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi kameradan BookCi QR kodini skanerlash hamda biznesingiz va xizmatlaringizni suratga olish uchun foydalanadi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BookCi 使用相机扫描 BookCi 二维码，并拍摄您的店铺和服务照片。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

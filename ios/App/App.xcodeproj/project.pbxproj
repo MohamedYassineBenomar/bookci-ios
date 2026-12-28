@@ -24,6 +24,7 @@
 		B00C2C000000000000000000 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B00C1C000000000000000000 /* PrivacyInfo.xcprivacy */; };
 		B00C2C100000000000000000 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = B00C1C100000000000000000 /* FirebaseMessaging */; };
 		B00C2D000000000000000000 /* AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00C1D000000000000000000 /* AppTests.swift */; };
+		B00C2C400000000000000000 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B00C1C400000000000000000 /* InfoPlist.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +58,7 @@
 		B00C1C200000000000000000 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		B00C1D000000000000000000 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
 		B00C1D200000000000000000 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00C1C400000000000000000 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -121,6 +123,7 @@
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				B00C1C400000000000000000 /* InfoPlist.xcstrings */,
 				B00C1C200000000000000000 /* App.entitlements */,
 				B00C1C000000000000000000 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -196,6 +199,24 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
+				fr,
+				ca,
+				de,
+				da,
+				ar,
+				ru,
+				id,
+				hi,
+				uz,
+				pt,
+				it,
+				nl,
+				tr,
+				fi,
+				nb,
+				is,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -223,6 +244,7 @@
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				B00C2C000000000000000000 /* PrivacyInfo.xcprivacy in Resources */,
+				B00C2C400000000000000000 /* InfoPlist.xcstrings in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

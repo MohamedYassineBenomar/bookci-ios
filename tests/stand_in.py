@@ -74,7 +74,7 @@ class Pages(BaseHTTPRequestHandler):
 
     def do_POST(self):
         got = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        SEEN.append(got)
+        SEEN.append(dict(got, path=self.path))
         self.answer(json.dumps({"ok": True, "name": "Example Barbershop"}).encode(), "application/json")
 
     def do_GET(self):
@@ -83,8 +83,10 @@ class Pages(BaseHTTPRequestHandler):
         if path == "/seen":
             self.answer(json.dumps(SEEN).encode(), "application/json")
         elif path == "/push":
-            note = {"aps": {"alert": {"title": "New booking", "body": "Example Client, 17:30"}, "sound": "default", "badge": 1},
-                    "type": "new_booking"}
+            note = {"aps": {"alert": {"title": "New booking — Example Barbershop",
+                                      "body": "Example Client · Haircut · Wednesday, 30 December · 17:30"},
+                            "sound": "default", "badge": 1, "thread-id": "shop-1", "interruption-level": "time-sensitive"},
+                    "type": "new_booking", "shop_id": "1"}
             done = subprocess.run(["xcrun", "simctl", "push", "booted", "app.bookci.mobile", "-"], input=json.dumps(note).encode(),
                                   capture_output=True)
             self.answer(done.stdout + done.stderr, "text/plain")
@@ -102,7 +104,8 @@ class Pages(BaseHTTPRequestHandler):
                 self.answer(page("Password needed", ""), status=401)
         elif "/receipt" in path:
             self.answer(page("Receipt R-2026-000001" if unlocked else "Password needed",
-                             f'<p>Haircut</p><a href="{path}" target="_blank">Open in the browser</a>', dark=False))
+                             f'<p>Haircut</p><button onclick="window.print()">Print</button>'
+                             f'<a href="{path}" target="_blank">Open in the browser</a>', dark=False))
         elif path.startswith(("/staff/", "/owner/")):
             who = "Staff" if path.startswith("/staff/") else "Owner"
             self.answer(page(f"{who} dashboard", '<p id="alerts">Alerts: ?</p><p id="got"></p>'

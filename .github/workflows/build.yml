@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx cap sync ios
+      - name: The first screen's own logic
+        run: node --test tests/first_screen.test.js
       - uses: actions/cache@v4
         with:
           path: ~/spm
