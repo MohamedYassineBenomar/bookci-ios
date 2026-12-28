@@ -19,6 +19,8 @@ async function start({ storage = new Map(), phoneStore = new Map(), search = '',
     get innerHTML() { return this.html !== undefined ? this.html : this.textContent; },
   });
   const opened = [], sent = [], listeners = {}, asked = [];
+  const marks = new Set(['boot']);               // <body class="boot">: the choice of the first screen is hidden
+  const body = { classList: { remove: (c) => marks.delete(c), contains: (c) => marks.has(c) } };
   const localStorage = {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null),
     setItem: (k, v) => storage.set(k, String(v)),
@@ -46,13 +48,14 @@ async function start({ storage = new Map(), phoneStore = new Map(), search = '',
   };
   const window = { location, addEventListener() {}, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins } };
   const context = vm.createContext({
-    window, document: { getElementById: element, querySelector: () => element('.subtitle'), createElement: () => element('new' + Math.random()) },
+    window, document: { body, getElementById: element, querySelector: () => element('.subtitle'), createElement: () => element('new' + Math.random()) },
     localStorage, location, fetch, navigator: { onLine: !offline }, console: { log() {}, error() {} },
-    URL, URLSearchParams, JSON, Promise, setTimeout: (fn) => setTimeout(fn, 0), event: { stopPropagation() {} },
+    // (a wait of seconds is a safety net of the page, not a step of it: it never comes in a test)
+    URL, URLSearchParams, JSON, Promise, setTimeout: (fn, ms) => (ms >= 5000 ? 0 : setTimeout(fn, 0)), event: { stopPropagation() {} },
   });
   vm.runInContext(script, context);
   await tick();
-  return { page: context, opened, sent, asked, els, storage, phoneStore, calls: (part) => sent.filter((c) => c.url.includes(part)) };
+  return { page: context, opened, sent, asked, els, storage, phoneStore, hidden: () => marks.has('boot'), calls: (part) => sent.filter((c) => c.url.includes(part)) };
 }
 
 const saved = (...items) => new Map([['bookci_dashboards', JSON.stringify(items)]]);
@@ -162,4 +165,19 @@ test('a camera that may not be used is explained, with the way to Settings', asy
   await tick();
   assert.match(app.els.scanTxt.textContent, /may not use the camera/);
   assert.strictEqual(app.els.scanSet.style.display, '');
+});
+
+test('the choice of the first screen is not shown while a remembered dashboard opens', async () => {
+  const nobody = await start();
+  assert.strictEqual(nobody.hidden(), false, 'nobody is remembered: the choice is shown');
+
+  const worker = await start({ storage: saved(staff) });
+  assert.ok(worker.opened[0].includes('/staff/tok-staff'), 'the dashboard opens');
+  assert.strictEqual(worker.hidden(), true, 'the choice does not flash before the dashboard');
+
+  const out = await start({ storage: saved(staff), search: '?logout=1' });
+  assert.deepStrictEqual(out.opened, [], 'after "Log out" nothing opens by itself');
+  assert.strictEqual(out.hidden(), false);
+
+  assert.ok(html.includes('<body class="boot">') && html.includes('.boot .role-picker{display:none}'));
 });

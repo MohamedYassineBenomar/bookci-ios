@@ -22,6 +22,8 @@
 
     /* ── Role Picker ─────────────────── */
     .role-picker{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+    /* until the app knows whether somebody's dashboard is remembered, the choice is not shown */
+    .boot .role-picker{display:none}
     .role-card{
       display:flex;align-items:center;gap:16px;padding:18px 20px;
       border-radius:16px;border:1px solid rgba(255,255,255,.08);
@@ -135,7 +137,7 @@
     }
   </style>
 </head>
-<body>
+<body class="boot">
   <div class="logo">
     <span class="dot"></span>
     <span class="brand">BookCi</span>
@@ -726,19 +728,22 @@
     }
 
     // ── Boot ──
+    function bootDone() { var b = document.body; if (b && b.classList) b.classList.remove('boot'); }
+    setTimeout(bootDone, 8000);     // never a screen without a way on
     bringBackSaved().then(function() {
       var isLogout = new URLSearchParams(window.location.search).get('logout') === '1';
       var list = getSaved();
       sendForget();
       setTimeout(function() { initPush(); setupAppStateListener(); }, 500);
       if (list.length && !isLogout) {
-        // Somebody who works with BookCi goes straight to the last dashboard
+        // Somebody who works with BookCi goes straight to the last dashboard (the choice stays hidden meanwhile)
         navigate(list[0].role, list[0].token, { instant: true });
         return;
       }
+      bootDone();
       if (list.length) showWorkerPanel();
       refreshNames();
-    });
+    }).catch(bootDone);
   </script>
 </body>
 </html>

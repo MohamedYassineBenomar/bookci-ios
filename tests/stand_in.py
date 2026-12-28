@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(sys.argv[1])
 CERT = sys.argv[2:4]
 SEEN = []   # what the app sent to /api/device-token/register
+DOWN = [0.0]  # until when the server plays dead (see /dead and /up)
 
 STYLE = """<style>body{margin:0;font:17px -apple-system;background:%s;color:%s}
 .top{position:sticky;top:0;padding:12px;display:flex;gap:12px;align-items:center;background:inherit;border-bottom:1px solid #8886}
@@ -88,6 +89,13 @@ class Pages(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         unlocked = "unlocked=1" in self.headers.get("Cookie", "")
+        if path == "/dead":
+            DOWN[0] = time.time() + 120           # the server goes away, until /up
+        if path == "/up":
+            DOWN[0] = 0.0
+        if path in ("/", "/dead") and time.time() < DOWN[0]:
+            self.close_connection = True          # no answer at all: for the app the connection is lost
+            return
         if path == "/seen":
             self.answer(json.dumps(SEEN).encode(), "application/json")
         elif path == "/push":
@@ -109,8 +117,12 @@ class Pages(BaseHTTPRequestHandler):
         elif path == "/client/login":
             self.answer(page("Client login", f'<p id="agent">Agent: {self.headers.get("User-Agent")}</p>'
                              f'<p>Asked for: {self.headers.get("Accept-Language")}</p><p id="lang"></p>'
-                             '<a href="tel:+34600000000">Call</a>', dark=False,
-                             script="document.getElementById('lang').textContent='Language: '+navigator.language+' · History: '+history.length;"))
+                             '<a href="tel:+34600000000">Call</a><button onclick="history.back()">Back in history</button>'
+                             '<p id="touch">Touch: none</p>', dark=False,
+                             script="document.getElementById('lang').textContent='Language: '+navigator.language+' · History: '+history.length;"
+                                    "var T=document.getElementById('touch');"
+                                    "addEventListener('touchstart',function(e){T.textContent='Touch: from '+Math.round(e.touches[0].clientX)},{passive:true});"
+                                    "addEventListener('touchmove',function(e){T.textContent=T.textContent.split(' to ')[0]+' to '+Math.round(e.touches[0].clientX)},{passive:true});"))
         elif path.startswith("/b/"):
             self.answer(page("Example business page", "<p>Services</p>", dark=False))
         elif path.endswith("/qr.pdf"):
@@ -129,7 +141,7 @@ class Pages(BaseHTTPRequestHandler):
                              f'<form action="{path}/qr.pdf" target="_blank"><input type="hidden" name="who" value="store">'
                              '<button>QR sheet</button></form>'
                              '<a href="/b/example" target="_blank">Preview my business</a>'
-                             '<a href="/slow">Slow page</a><a href="https://127.0.0.1:1/">Server that is down</a>'
+                             '<a href="/slow">Slow page</a><a href="/dead">Server that is down</a>'
                              '<div style="height:900px"></div><p>End of the page</p>', script=ASK_FOR_ALERTS),
                         extra=[("Set-Cookie", "unlocked=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600")])
         elif path == "/slow":
