@@ -13,6 +13,7 @@ final class AppTests: XCTestCase {
     }
 
     override func tearDown() {
+        if (testRun?.failureCount ?? 0) > 0 { note("AT THE FAILURE the stand-in, asked by the test: " + reach()) }
         picture("end of " + name)
         app.terminate()
     }
@@ -231,19 +232,51 @@ final class AppTests: XCTestCase {
         app.launch()
         _ = page.waitForExistence(timeout: 60)
         let first = button("I'm a Client"), out = button("Log out"), remove = button("Remove")
-        let end = Date().addingTimeInterval(120)
-        // The choice of the first screen is shown only when nobody's dashboard is remembered; seen twice, it stays.
-        var seen = 0
-        while seen < 2, Date() < end {
+        let end = Date().addingTimeInterval(150)
+        // The choice of the first screen is shown when nobody's dashboard is remembered, and after 8 seconds when a
+        // remembered one did not open. Seen twice, it stays; then the list of remembered dashboards is looked at once.
+        var seen = 0, looked = false
+        while Date() < end {
             if springboard.buttons["Allow"].exists { springboard.buttons["Allow"].tap() }
-            if out.exists { seen = 0; out.tap() } else if remove.exists { seen = 0; remove.tap() } else if first.exists {
+            if out.exists { seen = 0; looked = false; out.tap() } else if remove.exists { seen = 0; remove.tap() } else if first.exists {
                 seen += 1
-                if seen < 2 { sleep(1) }
+                if seen < 2 { sleep(1); continue }
+                if looked { break }
+                looked = true
+                seen = 0
+                button("I'm a Worker").tap()
+                if remove.waitForExistence(timeout: 2) {
+                    note("REMEMBERED DASHBOARD DID NOT OPEN by itself (the stand-in, asked by the test: " + reach() + ")")
+                }
                 continue
             } else if text("Worker Login").exists { seen = 0; text("Worker Login").tap() } else { seen = 0 }
             _ = first.waitForExistence(timeout: 3)
         }
         XCTAssertTrue(first.exists, "the first screen is shown")
+    }
+
+    /// A line in the test's log that a search finds.
+    private func note(_ line: String) {
+        XCTContext.runActivity(named: line) { _ in }
+    }
+
+    /// Whether the stand-in answers the test itself, without and with https: "http 200 · https 200" (0 = no answer in 10 s).
+    private func reach() -> String {
+        let quick = URLSessionConfiguration.ephemeral
+        quick.timeoutIntervalForRequest = 10
+        let session = URLSession(configuration: quick)
+        var parts: [String] = []
+        for (name, address) in [("http", "http://127.0.0.1:8098/ping"), ("https", "https://127.0.0.1:8099/ping")] {
+            let answer = Answer()
+            let done = expectation(description: name)
+            session.dataTask(with: URL(string: address)!) { _, reply, _ in
+                answer.status = (reply as? HTTPURLResponse)?.statusCode ?? 0
+                done.fulfill()
+            }.resume()
+            wait(for: [done], timeout: 15)
+            parts.append(name + " " + String(answer.status))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func signIn(_ address: String) {
@@ -306,6 +339,10 @@ final class AppTests: XCTestCase {
 
     private func expect(_ heading: String, within seconds: TimeInterval = 20) {
         XCTAssertTrue(text(heading).waitForExistence(timeout: seconds), heading + " is shown")
+        // The first screen lists a remembered "Owner Dashboard" too: only the page itself has "Log out".
+        if heading.lowercased().hasSuffix("dashboard") {
+            XCTAssertTrue(button("Log out").waitForExistence(timeout: seconds), heading + ": the page itself is shown")
+        }
     }
 
     private func picture(_ name: String) {

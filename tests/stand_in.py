@@ -60,8 +60,11 @@ PN.addListener('pushNotificationActionPerformed',function(n){document.getElement
 class Pages(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
-    def log_message(self, *args):
-        pass
+    def log_message(self, form, *args):
+        # one line for each request, with the time: a failed test can be laid beside it
+        agent = (getattr(self, "headers", None) or {}).get("User-Agent", "")
+        who = "iPad" if "iPad" in agent or "Macintosh" in agent else "iPhone" if "iPhone" in agent else "test" if "xctest" in agent.lower() else "other"
+        print(time.strftime("%H:%M:%S"), who, form % args, flush=True)
 
     def answer(self, body, kind="text/html; charset=utf-8", status=200, extra=()):
         self.send_response(status)
@@ -95,6 +98,7 @@ class Pages(BaseHTTPRequestHandler):
             DOWN[0] = 0.0
         if path in ("/", "/dead") and time.time() < DOWN[0]:
             self.close_connection = True          # no answer at all: for the app the connection is lost
+            print(time.strftime("%H:%M:%S"), "down: no answer to", path, flush=True)
             return
         if path == "/seen":
             self.answer(json.dumps(SEEN).encode(), "application/json")
@@ -162,10 +166,14 @@ class Secure(Quiet):
     """https; the handshake is made in the connection's own thread, so one slow client holds up nobody."""
 
     def finish_request(self, request, client_address):
+        began = time.time()
         try:
+            request.settimeout(20)                # a client that stops in the middle is told apart from one that leaves
             request = self.tls.wrap_socket(request, server_side=True)
+            request.settimeout(None)
         except (ssl.SSLError, OSError) as e:
-            print("handshake failed:", type(e).__name__, getattr(e, "reason", "") or "", flush=True)
+            print(time.strftime("%H:%M:%S"), "handshake failed after %.1f s:" % (time.time() - began),
+                  type(e).__name__, getattr(e, "reason", "") or "", flush=True)
             return
         super().finish_request(request, client_address)
 
