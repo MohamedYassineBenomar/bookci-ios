@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BookCi</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;
+      background:#080A12;color:#F4F3EE;
+      min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      padding:24px 24px calc(24px + env(safe-area-inset-bottom));
+      -webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    }
+    input,select{-webkit-user-select:auto;user-select:auto}
+    .logo{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#6366F1;display:inline-block;animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .brand{font-size:28px;font-weight:800;letter-spacing:-.5px}
+    .subtitle{color:#9C9CB2;font-size:14px;text-align:center;margin-bottom:28px}
+
+    /* ── Role Picker ─────────────────── */
+    .role-picker{width:100%;max-width:380px;display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+    .role-card{
+      display:flex;align-items:center;gap:16px;padding:18px 20px;
+      border-radius:16px;border:1px solid rgba(255,255,255,.08);
+      background:#131720;cursor:pointer;transition:all .2s;text-decoration:none;color:#F4F3EE;
+      -webkit-tap-highlight-color:transparent;position:relative;overflow:hidden;
+    }
+    .role-card::before{
+      content:'';position:absolute;inset:0;opacity:0;transition:opacity .2s;border-radius:16px;
+    }
+    .role-card:active{transform:scale(.98)}
+    .role-card.client-role{border-color:rgba(99,102,241,.2)}
+    .role-card.client-role::before{background:linear-gradient(135deg,rgba(99,102,241,.08),transparent)}
+    .role-card.client-role:hover::before,.role-card.client-role:active::before{opacity:1}
+    .role-card.worker-role{border-color:rgba(245,158,11,.15)}
+    .role-card.worker-role::before{background:linear-gradient(135deg,rgba(245,158,11,.06),transparent)}
+    .role-card.worker-role:hover::before,.role-card.worker-role:active::before{opacity:1}
+
+    .role-card.scan-role{border-color:rgba(52,211,153,.18)}
+    .scan-role .role-icon{background:rgba(52,211,153,.1);color:#34D399}
+    .role-msg{width:100%;max-width:380px;color:#FDA4AF;font-size:14px;line-height:1.5;text-align:center;margin:0 0 16px;display:none}
+    .role-msg button{display:block;margin:8px auto 0;padding:10px 18px;min-height:44px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:#1A1F2C;color:#F4F3EE;font-size:14px;font-weight:600}
+    .role-icon{
+      width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+      flex-shrink:0;position:relative;z-index:1;font-size:26px;line-height:1;
+    }
+    .client-role .role-icon{background:rgba(99,102,241,.12)}
+    .worker-role .role-icon{background:rgba(245,158,11,.1)}
+
+    .role-info{flex:1;position:relative;z-index:1}
+    .role-title{font-size:16px;font-weight:700;margin-bottom:2px}
+    .role-desc{font-size:13px;color:#9C9CB2;line-height:1.4}
+    .role-arrow{color:#424260;font-size:22px;font-weight:600;flex-shrink:0;position:relative;z-index:1;transition:color .2s}
+    .role-card:hover .role-arrow{color:#818CF8}
+
+    /* ── Worker Panel (shown after tap) ── */
+    .worker-panel{
+      width:100%;max-width:380px;display:none;animation:fadeSlide .25s ease;
+    }
+    @keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    .worker-panel .panel-header{
+      display:flex;align-items:center;gap:10px;margin-bottom:18px;cursor:pointer;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .panel-back{
+      width:32px;height:32px;border-radius:10px;background:#1A1F2C;border:1px solid rgba(255,255,255,.08);
+      display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:border-color .15s;
+    }
+    .panel-back:active{border-color:rgba(99,102,241,.4)}
+    .panel-back svg{width:18px;height:18px;color:#B0AEBC}
+    .panel-title{font-size:16px;font-weight:700}
+
+    .card{
+      background:#131720;border:1px solid rgba(255,255,255,.08);border-radius:16px;
+      padding:24px;width:100%;max-width:380px;
+    }
+    label{display:block;font-size:13px;font-weight:600;color:#B0AEBC;margin-bottom:6px;margin-top:16px}
+    label:first-child{margin-top:0}
+    input,select{
+      width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
+      background:#1A1F2C;color:#F4F3EE;font-size:16px;outline:none;
+    }
+    input:focus,select:focus{border-color:#6366F1}
+    select{appearance:none;cursor:pointer}
+    .btn{
+      width:100%;padding:14px;border:none;border-radius:12px;
+      background:linear-gradient(135deg,#6366F1,#818CF8);color:#fff;
+      font-size:16px;font-weight:700;cursor:pointer;margin-top:24px;
+      transition:opacity .2s;
+    }
+    .btn:active{opacity:.8}
+    .btn:disabled{opacity:.4;cursor:not-allowed}
+    .status-msg{margin-top:12px;font-size:13px;color:#34D399;text-align:center;display:none}
+    .status-msg.err{color:#F43F5E}
+    .saved{padding:14px;background:#1A1F2C;border:1px solid rgba(255,255,255,.08);border-radius:12px;margin-bottom:14px;display:none}
+    .saved-title{font-size:11px;font-weight:700;color:#70708A;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px}
+    .saved-item{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:10px 12px;border-radius:8px;cursor:pointer;
+      transition:background .15s;margin-bottom:4px;
+    }
+    .saved-item:hover,.saved-item:active{background:rgba(99,102,241,.15)}
+    .saved-item .name{font-weight:600;font-size:14px}
+    .saved-item .role{font-size:12px;color:#70708A;text-transform:capitalize}
+    .saved-item .arrow{color:#6366F1;font-size:18px}
+    .remove-btn{background:none;border:none;color:#F43F5E;font-size:11px;cursor:pointer;padding:4px 8px;border-radius:6px}
+    .remove-btn:active{background:rgba(244,63,94,.15)}
+    .or-divider{text-align:center;color:#424260;font-size:12px;margin:16px 0;position:relative}
+    .or-divider::before,.or-divider::after{content:'';position:absolute;top:50%;width:calc(50% - 20px);height:1px;background:rgba(255,255,255,.08)}
+    .or-divider::before{left:0}
+    .or-divider::after{right:0}
+    .err-field{color:#F43F5E;font-size:13px;margin-top:8px;display:none}
+    .notif-banner{
+      width:100%;max-width:380px;margin-bottom:16px;padding:14px 16px;
+      background:linear-gradient(135deg,rgba(244,63,94,.15),rgba(244,63,94,.08));
+      border:1px solid rgba(244,63,94,.3);border-radius:14px;
+      display:none;text-align:center;
+    }
+    .notif-banner .nb-icon{font-size:28px;margin-bottom:6px}
+    .notif-banner .nb-title{font-size:14px;font-weight:700;color:#F4F3EE;margin-bottom:4px}
+    .notif-banner .nb-desc{font-size:12px;color:#B0AEBC;margin-bottom:12px;line-height:1.4}
+    .notif-banner .nb-btn{
+      display:inline-block;padding:10px 24px;border:none;border-radius:10px;
+      background:linear-gradient(135deg,#6366F1,#818CF8);color:#fff;
+      font-size:14px;font-weight:700;cursor:pointer;transition:opacity .2s;
+    }
+    .notif-banner .nb-btn:active{opacity:.8}
+    .notif-banner.granted{
+      background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(16,185,129,.06));
+      border-color:rgba(16,185,129,.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">
+    <span class="dot"></span>
+    <span class="brand">BookCi</span>
+  </div>
+  <p class="subtitle">Welcome — choose how you'd like to continue</p>
+
+  <!-- ROLE PICKER -->
+  <div class="role-picker" id="rolePicker">
+    <div class="role-card client-role" role="button" tabindex="0" onclick="goClient()">
+      <div class="role-icon">👤</div>
+      <div class="role-info">
+        <div class="role-title">I'm a Client</div>
+        <div class="role-desc">View your bookings, re-book fast & manage your profile</div>
+      </div>
+      <span class="role-arrow">&rsaquo;</span>
+    </div>
+
+    <div class="role-card worker-role" role="button" tabindex="0" onclick="showWorkerPanel()">
+      <div class="role-icon">👷‍♂️</div>
+      <div class="role-info">
+        <div class="role-title">I'm a Worker</div>
+        <div class="role-desc">Staff & owner dashboards, manage bookings & schedule</div>
+      </div>
+      <span class="role-arrow">&rsaquo;</span>
+    </div>
+
+    <div class="role-card scan-role" role="button" tabindex="0" onclick="scanCode()">
+      <div class="role-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 13v3"/></svg>
+      </div>
+      <div class="role-info">
+        <div class="role-title">Scan a BookCi code</div>
+        <div class="role-desc">Book at a business, or open your dashboard with its printed code</div>
+      </div>
+      <span class="role-arrow">&rsaquo;</span>
+    </div>
+  </div>
+  <div class="role-msg" id="scanMsg" role="alert"><span id="scanTxt"></span><button id="scanSet" onclick="openNotifSettings()">Open Settings</button></div>
+
+  <!-- WORKER PANEL (hidden by default) -->
+  <div class="worker-panel" id="workerPanel">
+    <div class="panel-header" onclick="showRolePicker()">
+      <div class="panel-back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </div>
+      <span class="panel-title">Worker Login</span>
+    </div>
+
+    <div class="notif-banner" id="notifBanner">
+      <div class="nb-icon">🔔</div>
+      <div class="nb-title">Enable Notifications</div>
+      <div class="nb-desc" id="nbDesc">Get an alert on this phone when a new booking is made.</div>
+      <button class="nb-btn" id="nbBtn" onclick="requestNotifPermission()">Enable Notifications</button>
+    </div>
+    <div class="card">
+      <div id="savedSection" class="saved">
+        <div class="saved-title">Saved Dashboards</div>
+        <div id="savedList"></div>
+      </div>
+
+      <div id="addForm">
+        <label for="role">I am a</label>
+        <select id="role">
+          <option value="staff">Staff</option>
+          <option value="owner">Shop Owner</option>
+        </select>
+
+        <label for="token">My Dashboard Link or Token</label>
+        <input id="token" type="text" placeholder="Paste your link or token here" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <div id="err" class="err-field"></div>
+        <div id="statusMsg" class="status-msg"></div>
+
+        <button class="btn" id="goBtn" onclick="go()">Open Dashboard</button>
+      </div>
+
+      <a href="#" id="addNewLink" onclick="showAddForm();return false;" style="display:none;text-align:center;margin-top:16px;color:#818CF8;font-size:13px;font-weight:600;text-decoration:none;">Login other account</a>
+    </div>
+  </div>
+
+  <div id="offlineOverlay" style="display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:100%;max-width:380px">
+    <div style="font-size:56px;margin-bottom:20px;opacity:.85">📡</div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:8px">No Internet Connection</div>
+    <div style="font-size:14px;color:#B0AEBC;line-height:1.6;margin-bottom:28px;max-width:300px">Check your Wi-Fi or mobile data. The app will reconnect automatically when your connection is restored.</div>
+    <button class="btn" id="retryBtn" onclick="retryNavigation()" style="max-width:260px">Retry Connection</button>
+    <button onclick="hideOffline()" style="margin-top:12px;max-width:260px;width:100%;padding:12px 24px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:transparent;color:#B0AEBC;font-size:14px;font-weight:600;cursor:pointer">Back to Login</button>
+    <div style="margin-top:20px;font-size:13px;color:#70708A;display:flex;align-items:center;gap:8px;justify-content:center">
+      <span id="offDot" style="width:8px;height:8px;border-radius:50%;background:#F43F5E;display:inline-block"></span>
+      <span id="offTxt">Offline</span>
+    </div>
+  </div>
+
+  <script>
+    var BASE = 'https://bookci.app';
+    var STORE_KEY = 'bookci_dashboards';
+    var PUSH_TOKEN_KEY = 'bookci_push_token';
+
+    function phonePart(name) {
+      return (window.Capacitor && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins[name]) || null;
+    }
+
+    // ── A QR code of BookCi: a business's page, a booking, a team member's or an owner's dashboard ──
+    function scanCode() {
+      var phone = phonePart('BookCi');
+      scanSay('');
+      if (!phone) { scanSay('This device has no camera for scanning.'); return; }
+      phone.scanCode({ hint: 'Point the camera at a BookCi QR code' }).then(function(r) {
+        if (r.status === 'ok') openScanned(r.value);
+        else if (r.status === 'denied') scanSay('BookCi may not use the camera. You can allow it in Settings.', true);
+        else if (r.status === 'unavailable') scanSay('This device has no camera for scanning.');
+      }).catch(function() { scanSay('The camera could not be opened. Please try again.'); });
+    }
+
+    function openScanned(value) {
+      var url;
+      try { url = new URL(value); } catch(e) { url = null; }
+      var host = new URL(BASE).host;
+      var ours = url && url.protocol === new URL(BASE).protocol && (url.host === host || url.host === 'www.' + host);
+      if (!ours) { scanSay('This is not a BookCi code.'); return; }
+      var dash = parseInput(url.pathname);
+      if (dash) {
+        showWorkerPanel();
+        saveDashboard(dash.role, dash.token);
+        goWithRole(dash.role, dash.token);
+      } else if (/^\/(b|c)\/[^\/]+/.test(url.pathname)) {
+        url.searchParams.set('cap', '1');
+        openPage(BASE + url.pathname + url.search);
+      } else {
+        scanSay('This is not a BookCi code.');
+      }
+    }
+
+    function scanSay(text, settings) {
+      document.getElementById('scanTxt').textContent = text;
+      document.getElementById('scanSet').style.display = settings ? '' : 'none';
+      document.getElementById('scanMsg').style.display = text ? 'block' : 'none';
+    }
+
+    // ── Role picker / Worker panel toggle ──
+    function showWorkerPanel() {
+      document.getElementById('rolePicker').style.display = 'none';
+      document.getElementById('workerPanel').style.display = 'block';
+      renderSaved();
+    }
+    function showRolePicker() {
+      document.getElementById('workerPanel').style.display = 'none';
+      document.getElementById('rolePicker').style.display = 'flex';
+    }
+
+    // ── Client portal ──
+    function goClient() {
+      openPage(BASE + '/client/login?cap=1');
+    }
+
+    function openPage(url) {
+      fetch(BASE + '/', { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+        .then(function() { window.location.href = url; })
+        .catch(function() {
+          if (navigator.onLine !== false) {
+            window.location.href = url;
+          } else {
+            showOffline();
+          }
+        });
+    }
+
+    // ── Notification permission banner ──
+    var _permDeniedOnce = false;
+
+    function updateNotifBanner(status) {
+      var banner = document.getElementById('notifBanner');
+      var desc = document.getElementById('nbDesc');
+      var btn = document.getElementById('nbBtn');
+      if (!window.Capacitor || !window.Capacitor.isNativePlatform()) { banner.style.display = 'none'; return; }
+      if (status === 'granted') {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'block';
+      banner.className = 'notif-banner';
+      if (_permDeniedOnce) {
+        desc.textContent = 'Notifications are disabled. Tap below to open settings and enable them for BookCi.';
+        btn.textContent = 'Open Notification Settings';
+        btn.onclick = function() { openNotifSettings(); };
+      } else {
+        desc.textContent = 'Get an alert on this phone when a new booking is made.';
+        btn.textContent = 'Enable Notifications';
+        btn.onclick = function() { requestNotifPermission(); };
+      }
+    }
+
+    function requestNotifPermission() {
+      var PN = window.Capacitor && window.Capacitor.Plugins.PushNotifications;
+      if (!PN) return;
+      PN.requestPermissions().then(function(r) {
+        if (r.receive === 'granted') {
+          updateNotifBanner('granted');
+          PN.register();
+        } else {
+          _permDeniedOnce = true;
+          updateNotifBanner('denied');
+        }
+      }).catch(function() { _permDeniedOnce = true; updateNotifBanner('denied'); });
+    }
+
+    function openNotifSettings() {
+      var phone = phonePart('BookCi');
+      if (phone) phone.openSettings();
+    }
+
+    function setupAppStateListener() {
+      try {
+        var AppPlugin = window.Capacitor && window.Capacitor.Plugins.App;
+        if (AppPlugin) {
+          AppPlugin.addListener('appStateChange', function(state) {
+            if (state.isActive) {
+              var PN = window.Capacitor.Plugins.PushNotifications;
+              if (PN) {
+                PN.checkPermissions().then(function(r) {
+                  updateNotifBanner(r.receive);
+                  if (r.receive === 'granted') PN.register();
+                });
+              }
+            }
+          });
+        }
+      } catch(e) { console.log('appStateChange listener error:', e); }
+    }
+
+    // ── Push Notification Setup (Promise-based) ──
+    var pushToken = null;
+    var _pushResolve = null;
+    var pushReady = new Promise(function(resolve) { _pushResolve = resolve; });
+
+    function initPush() {
+      if (!window.Capacitor || !window.Capacitor.isNativePlatform()) {
+        console.log('Push: not native platform, skipping');
+        _pushResolve();
+        return;
+      }
+      var PN = window.Capacitor.Plugins.PushNotifications;
+      if (!PN) {
+        console.log('Push: PushNotifications plugin not available');
+        _pushResolve();
+        return;
+      }
+
+      var resolved = false;
+      function done() {
+        if (!resolved) { resolved = true; _pushResolve(); }
+      }
+
+      PN.addListener('registration', function(t) {
+        pushToken = t.value;
+        localStorage.setItem(PUSH_TOKEN_KEY, t.value);
+        updateNotifBanner('granted');
+
+        var saved = getSaved();
+        if (saved.length === 0) { done(); return; }
+        var pending = saved.length;
+        saved.forEach(function(item) {
+          registerTokenWithServer(item.role, item.token, function() {
+            pending--;
+            if (pending <= 0) done();
+          });
+        });
+        setTimeout(done, 5000);
+      });
+
+      PN.addListener('registrationError', function(err) {
+        console.error('Push registration error:', JSON.stringify(err));
+        done();
+      });
+
+      PN.addListener('pushNotificationActionPerformed', function(n) {
+        var list = getSaved();
+        if (list.length > 0) {
+          navigate(list[0].role, list[0].token);
+        }
+      });
+
+      PN.checkPermissions().then(function(r) {
+        if (r.receive === 'denied') { _permDeniedOnce = true; }
+        updateNotifBanner(r.receive);
+        if (r.receive === 'granted') {
+          PN.register();
+          setTimeout(done, 10000);
+        } else {
+          done();
+        }
+      }).catch(function(e) {
+        console.error('Push init error:', e);
+        done();
+      });
+    }
+
+    function registerTokenWithServer(role, roleToken, callback) {
+      if (!pushToken) {
+        pushToken = localStorage.getItem(PUSH_TOKEN_KEY);
+      }
+      if (!pushToken) {
+        if (callback) callback();
+        return;
+      }
+      fetch(BASE + '/api/device-token/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: pushToken,
+          platform: 'ios',
+          role: role,
+          role_token: roleToken
+        })
+      }).then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (d.ok && d.name) {
+            var list = getSaved();
+            var updated = false;
+            list.forEach(function(item) {
+              if (item.role === role && item.token === roleToken) {
+                item.label = d.name + ' Dashboard';
+                updated = true;
+              }
+            });
+            if (updated) { setSaved(list); renderSaved(); }
+          }
+          if (callback) callback();
+        })
+        .catch(function(e) {
+          console.error('Token register failed:', e);
+          if (callback) callback();
+        });
+    }
+
+    // ── Storage helpers ──
+    function getSaved() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch(e) { return []; }
+    }
+    function setSaved(list) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(list));
+      var store = phonePart('Preferences');
+      if (store) store.set({ key: STORE_KEY, value: JSON.stringify(list) });
+    }
+
+    // iOS may empty the storage of a web view when the phone runs out of room: the copy brings the list back.
+    function bringBackSaved() {
+      var store = phonePart('Preferences');
+      if (!store) return Promise.resolve();
+      if (localStorage.getItem(STORE_KEY) !== null) { setSaved(getSaved()); return Promise.resolve(); }
+      return store.get({ key: STORE_KEY }).then(function(r) {
+        if (r && r.value) localStorage.setItem(STORE_KEY, r.value);
+      }).catch(function() {});
+    }
+
+    function saveDashboard(role, token) {
+      var list = getSaved();
+      if (list.some(function(x) { return x.role === role && x.token === token; })) return;
+      list.unshift({ role: role, token: token, label: role.charAt(0).toUpperCase() + role.slice(1) + ' Dashboard' });
+      if (list.length > 5) list.pop();
+      setSaved(list);
+      renderSaved();
+    }
+
+    function showStatus(msg, isErr) {
+      var el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      el.className = 'status-msg' + (isErr ? ' err' : '');
+      el.style.display = 'block';
+    }
+
+    // ── UI ──
+    function renderSaved() {
+      var list = getSaved();
+      var section = document.getElementById('savedSection');
+      var container = document.getElementById('savedList');
+      var addForm = document.getElementById('addForm');
+      var addLink = document.getElementById('addNewLink');
+      if (!list.length) {
+        section.style.display = 'none';
+        addForm.style.display = '';
+        addLink.style.display = 'none';
+        return;
+      }
+      section.style.display = 'block';
+      addForm.style.display = 'none';
+      addLink.style.display = 'block';
+      container.innerHTML = '';
+      list.forEach(function(item, i) {
+        var div = document.createElement('div');
+        div.className = 'saved-item';
+        div.innerHTML = '<div><div class="name">' + esc(item.label || item.role) + '</div><div class="role">' + item.role + '</div></div>'
+          + '<div style="display:flex;align-items:center;gap:8px">'
+          + '<button class="remove-btn" onclick="event.stopPropagation();removeSaved(' + i + ')">Remove</button>'
+          + '<span class="arrow">&rsaquo;</span></div>';
+        div.onclick = function() { goWithRole(item.role, item.token); };
+        container.appendChild(div);
+      });
+    }
+
+    function showAddForm() {
+      document.getElementById('addForm').style.display = '';
+      document.getElementById('addNewLink').style.display = 'none';
+    }
+
+    function removeSaved(i) {
+      var list = getSaved();
+      list.splice(i, 1);
+      setSaved(list);
+      renderSaved();
+    }
+
+    function esc(s) {
+      var d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    var _pendingNav = null;
+
+    function navigate(role, token, options) {
+      options = options || {};
+      var url = BASE + '/' + role + '/' + encodeURIComponent(token) + '?cap=1';
+      try { localStorage.setItem('bookci_last_url', url); } catch(e) {}
+      _pendingNav = { role: role, token: token };
+
+      if (options.instant) {
+        window.location.href = url;
+        return;
+      }
+
+      // Real connectivity check — navigator.onLine is unreliable in Capacitor WebView
+      openPage(url);
+    }
+
+    function showOffline() {
+      document.getElementById('offlineOverlay').style.display = 'flex';
+      document.getElementById('rolePicker').style.display = 'none';
+      document.getElementById('workerPanel').style.display = 'none';
+      document.querySelector('.subtitle').style.display = 'none';
+      var nb = document.getElementById('notifBanner');
+      if (nb) nb.style.display = 'none';
+      var btn = document.getElementById('goBtn');
+      if (btn) { btn.disabled = false; btn.textContent = 'Open Dashboard'; }
+    }
+
+    function hideOffline() {
+      document.getElementById('offlineOverlay').style.display = 'none';
+      showRolePicker();
+      document.querySelector('.subtitle').style.display = '';
+    }
+
+    function retryNavigation() {
+      var btn = document.getElementById('retryBtn');
+      btn.disabled = true;
+      btn.textContent = 'Connecting...';
+      if (_pendingNav) {
+        navigate(_pendingNav.role, _pendingNav.token);
+        setTimeout(function() { btn.disabled = false; btn.textContent = 'Retry Connection'; }, 3000);
+      } else {
+        hideOffline();
+      }
+    }
+
+    window.addEventListener('online', function() {
+      var d = document.getElementById('offDot');
+      var t = document.getElementById('offTxt');
+      if (d) d.style.background = '#34D399';
+      if (t) t.textContent = 'Back online';
+      if (_pendingNav) setTimeout(retryNavigation, 1200);
+    });
+
+    window.addEventListener('offline', function() {
+      var d = document.getElementById('offDot');
+      var t = document.getElementById('offTxt');
+      if (d) d.style.background = '#F43F5E';
+      if (t) t.textContent = 'Offline';
+    });
+
+    function goWithRole(role, token) {
+      var btn = document.getElementById('goBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Connecting...';
+      }
+
+      pushReady.then(function() {
+        registerTokenWithServer(role, token, function() {
+          navigate(role, token);
+        });
+      });
+    }
+
+    function parseInput(raw) {
+      var m = raw.match(/\/(staff|owner)\/([A-Za-z0-9_-]+)/);
+      if (m) return { role: m[1], token: m[2] };
+      return null;
+    }
+
+    function go() {
+      var role = document.getElementById('role').value;
+      var rawInput = document.getElementById('token').value.trim();
+      var err = document.getElementById('err');
+      err.style.display = 'none';
+
+      if (!rawInput) {
+        err.textContent = 'Please paste your dashboard link or token';
+        err.style.display = 'block';
+        return;
+      }
+
+      var parsed = parseInput(rawInput);
+      var token;
+      if (parsed) {
+        role = parsed.role;
+        token = parsed.token;
+        document.getElementById('role').value = role;
+      } else {
+        token = rawInput;
+      }
+
+      saveDashboard(role, token);
+      goWithRole(role, token);
+    }
+
+    document.getElementById('token').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') go();
+    });
+
+    // Refresh saved dashboard labels with real names from server
+    function refreshNames() {
+      var list = getSaved();
+      if (!list.length) return;
+      var needsUpdate = list.some(function(x) {
+        return !x.label || x.label === 'Staff Dashboard' || x.label === 'Owner Dashboard';
+      });
+      if (!needsUpdate) return;
+      list.forEach(function(item) {
+        if (item.label && item.label !== 'Staff Dashboard' && item.label !== 'Owner Dashboard') return;
+        fetch(BASE + '/api/device-token/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: 'name_lookup', platform: 'ios', role: item.role, role_token: item.token })
+        }).then(function(r) { return r.json(); })
+          .then(function(d) {
+            if (d.ok && d.name) {
+              var fresh = getSaved();
+              fresh.forEach(function(x) {
+                if (x.role === item.role && x.token === item.token) x.label = d.name + ' Dashboard';
+              });
+              setSaved(fresh);
+              renderSaved();
+            }
+          }).catch(function() {});
+      });
+    }
+
+    // ── Boot ──
+    bringBackSaved().then(function() {
+      var isLogout = new URLSearchParams(window.location.search).get('logout') === '1';
+      var list = getSaved();
+      setTimeout(function() { initPush(); setupAppStateListener(); }, 500);
+      if (list.length && !isLogout) {
+        // Somebody who works with BookCi goes straight to the last dashboard
+        navigate(list[0].role, list[0].token, { instant: true });
+        return;
+      }
+      if (list.length) showWorkerPanel();
+      refreshNames();
+    });
+  </script>
+</body>
+</html>

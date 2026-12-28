@@ -1,0 +1,9 @@
+node_modules/
+build/
+out/
+.DS_Store
+# Settings of the alerts service: never in this public repository
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision

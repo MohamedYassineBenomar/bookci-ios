@@ -1,0 +1,83 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - uses: actions/cache@v4
+        with:
+          path: ~/spm
+          key: spm-${{ runner.os }}-${{ hashFiles('package-lock.json', 'ios/App/App.xcodeproj/project.pbxproj') }}
+      - name: Versions
+        run: |
+          xcodebuild -version
+          mkdir -p out ~/spm
+          xcrun simctl list devices available | grep -E "iOS|iPhone|iPad" > out/devices.txt
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -clonedSourcePackagesDirPath ~/spm | tail -30
+          cp ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved out/ || true
+      - name: The app for real iPhones, as the App Store gets it (not signed)
+        run: |
+          set -o pipefail
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/BookCi.xcarchive -clonedSourcePackagesDirPath ~/spm \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee out/archive.log | grep -E "error:|warning: .*App/App/|\*\* " || true
+          test -d build/BookCi.xcarchive/Products/Applications/App.app
+          du -sh build/BookCi.xcarchive/Products/Applications/App.app
+          plutil -p build/BookCi.xcarchive/Products/Applications/App.app/Info.plist > out/info.txt
+      - name: A look at the real site
+        run: |
+          set -o pipefail
+          xcodebuild test -project ios/App/App.xcodeproj -scheme App -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+            -clonedSourcePackagesDirPath ~/spm -derivedDataPath build/dd -resultBundlePath out/live.xcresult \
+            -only-testing:AppUITests/LiveLook CODE_SIGN_IDENTITY=- 2>&1 | tee out/live.log | grep -E "error:|Test Case|\*\* "
+      - name: Tests on an iPhone and an iPad
+        if: always()
+        run: |
+          set -o pipefail
+          tests/use_stand_in.sh
+          npx cap sync ios
+          python3 tests/stand_in.py 8099 > out/stand_in.log 2>&1 &
+          status=0
+          for device in "iPhone 17" "iPad (A16)"; do
+            xcrun simctl shutdown all || true
+            xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b > /dev/null
+            name=$(echo "$device" | tr -cd 'A-Za-z0-9')
+            xcodebuild test -project ios/App/App.xcodeproj -scheme App -destination "platform=iOS Simulator,name=$device,OS=26.5" \
+              -clonedSourcePackagesDirPath ~/spm -derivedDataPath build/dd -resultBundlePath "out/$name.xcresult" \
+              -only-testing:AppUITests/AppTests CODE_SIGN_IDENTITY=- 2>&1 | tee "out/$name.log" | grep -E "error:|Test Case.*(passed|failed)|\*\* |Executed" || status=1
+          done
+          exit $status
+      - name: Pictures
+        if: always()
+        run: |
+          for r in out/*.xcresult; do
+            name=$(basename "$r" .xcresult)
+            xcrun xcresulttool export attachments --path "$r" --output-path "out/pictures/$name" || true
+          done
+          rm -rf out/*.xcresult
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: results
+          path: out
+          retention-days: 14

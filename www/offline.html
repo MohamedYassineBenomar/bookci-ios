@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BookCi</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;
+      background:#080A12;color:#F4F3EE;
+      min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      padding:24px;text-align:center;
+    }
+    .logo{display:flex;align-items:center;gap:10px;margin-bottom:40px}
+    .dot{width:10px;height:10px;border-radius:50%;background:#6366F1;display:inline-block;animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .brand{font-size:28px;font-weight:800;letter-spacing:-.5px}
+    .icon{font-size:56px;margin-bottom:24px;opacity:.85}
+    .title{font-size:22px;font-weight:700;margin-bottom:10px}
+    .desc{font-size:15px;color:#B0AEBC;line-height:1.6;margin-bottom:32px;max-width:320px}
+    .btn{
+      width:100%;max-width:260px;padding:14px;border:none;border-radius:12px;
+      background:linear-gradient(135deg,#6366F1,#818CF8);color:#fff;
+      font-size:16px;font-weight:700;cursor:pointer;
+      transition:opacity .2s;margin-bottom:12px;
+    }
+    .btn:active{opacity:.8}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .btn-secondary{
+      width:100%;max-width:260px;padding:12px 24px;
+      border:1px solid rgba(255,255,255,.1);border-radius:12px;
+      background:transparent;color:#B0AEBC;
+      font-size:14px;font-weight:600;cursor:pointer;
+      transition:opacity .2s;
+    }
+    .btn-secondary:active{opacity:.6}
+    .status{
+      margin-top:24px;font-size:13px;color:#70708A;
+      display:flex;align-items:center;gap:8px;justify-content:center;
+    }
+    .sdot{width:8px;height:8px;border-radius:50%;background:#F43F5E;display:inline-block}
+    .sdot.on{background:#34D399;animation:pulse 2s infinite}
+    .connecting{display:none;margin-top:16px;font-size:14px;color:#6366F1}
+    .spinner{
+      display:inline-block;width:16px;height:16px;
+      border:2px solid rgba(99,102,241,.3);border-top-color:#6366F1;
+      border-radius:50%;animation:spin .8s linear infinite;
+      vertical-align:middle;margin-right:6px;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="logo">
+    <span class="dot"></span>
+    <span class="brand">BookCi</span>
+  </div>
+
+  <div class="icon">📡</div>
+  <div class="title">No Internet Connection</div>
+  <div class="desc">Check your Wi-Fi or mobile data and try again. The app will reconnect automatically when your connection is restored.</div>
+
+  <button class="btn" id="retryBtn" onclick="retry()">Retry Connection</button>
+  <button class="btn-secondary" onclick="goHome()">Back to Login</button>
+
+  <div class="status">
+    <span class="sdot" id="sDot"></span>
+    <span id="sTxt">Checking...</span>
+  </div>
+
+  <div class="connecting" id="conn">
+    <span class="spinner"></span> Reconnecting...
+  </div>
+
+  <script>
+    var BASE = 'https://bookci.app';
+    var lastUrl = '';
+    try { lastUrl = localStorage.getItem('bookci_last_url') || ''; } catch(e) {}
+
+    // Real connectivity check via fetch (navigator.onLine is unreliable in WebView)
+    function checkOnline(cb) {
+      fetch(BASE + '/', { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+        .then(function() { cb(true); })
+        .catch(function() { cb(false); });
+    }
+
+    function retry() {
+      var btn = document.getElementById('retryBtn');
+      var conn = document.getElementById('conn');
+      btn.disabled = true;
+      btn.textContent = 'Connecting...';
+      conn.style.display = 'block';
+
+      checkOnline(function(online) {
+        if (online && lastUrl) {
+          window.location.href = lastUrl;
+        } else if (online) {
+          window.location.href = '/index.html';
+        } else {
+          btn.disabled = false;
+          btn.textContent = 'Retry Connection';
+          conn.style.display = 'none';
+          document.getElementById('sDot').className = 'sdot';
+          document.getElementById('sTxt').textContent = 'Offline';
+        }
+      });
+    }
+
+    function goHome() {
+      window.location.href = '/index.html';
+    }
+
+    // Auto-check on load
+    checkOnline(function(online) {
+      var dot = document.getElementById('sDot');
+      var txt = document.getElementById('sTxt');
+      if (online) {
+        dot.className = 'sdot on';
+        txt.textContent = 'Online — tap Retry';
+        // Auto-retry after 1.5s
+        setTimeout(retry, 1500);
+      } else {
+        dot.className = 'sdot';
+        txt.textContent = 'Offline';
+      }
+    });
+
+    window.addEventListener('online', function() {
+      document.getElementById('sDot').className = 'sdot on';
+      document.getElementById('sTxt').textContent = 'Back online';
+      setTimeout(retry, 1200);
+    });
+
+    window.addEventListener('offline', function() {
+      document.getElementById('sDot').className = 'sdot';
+      document.getElementById('sTxt').textContent = 'Offline';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "appId": "app.bookci.mobile",
+  "appName": "BookCi",
+  "webDir": "www",
+  "backgroundColor": "#080A12",
+  "server": {
+    "allowNavigation": ["bookci.app", "*.bookci.app"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "appendUserAgent": "BookCiApp/iOS"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "banner", "list"]
+    }
+  }
+}
