@@ -6,10 +6,10 @@ python3 - <<'PY'
 import json, plistlib
 page = open("www/index.html").read()
 assert page.count("var BASE = 'https://bookci.app';") == 1
-open("www/index.html", "w").write(page.replace("var BASE = 'https://bookci.app';", "var BASE = 'http://127.0.0.1:8099';"))
+open("www/index.html", "w").write(page.replace("var BASE = 'https://bookci.app';", "var BASE = 'https://127.0.0.1:8099';"))
 page = open("www/offline.html").read()
 assert page.count("var BASE = 'https://bookci.app';") == 1
-open("www/offline.html", "w").write(page.replace("var BASE = 'https://bookci.app';", "var BASE = 'http://127.0.0.1:8099';"))
+open("www/offline.html", "w").write(page.replace("var BASE = 'https://bookci.app';", "var BASE = 'https://127.0.0.1:8099';"))
 config = json.load(open("capacitor.config.json"))
 config["server"]["allowNavigation"].append("127.0.0.1")
 json.dump(config, open("capacitor.config.json", "w"), indent=2)

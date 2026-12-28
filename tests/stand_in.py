@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """A stand-in for bookci.app for the tests: a few pages that behave like the real ones, nothing else.
-Used on the Mac that runs the simulator:  python3 tests/stand_in.py 8099"""
+Used on the Mac that runs the simulator:  python3 tests/stand_in.py 8099 out/tls/server.pem out/tls/server.key
+
+With a certificate the pages are served over https on the port given, as the real site is (the app
+lets only https pages of its own hosts use the phone's functions), and the same over plain http on
+the port before it, for the test runner's own calls. Without one: plain http on the port given."""
 import json
+import re
+import ssl
 import subprocess
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1])
+CERT = sys.argv[2:4]
 SEEN = []   # what the app sent to /api/device-token/register
 
 STYLE = """<style>body{margin:0;font:17px -apple-system;background:%s;color:%s}
@@ -87,14 +95,22 @@ class Pages(BaseHTTPRequestHandler):
                                       "body": "Example Client · Haircut · Wednesday, 30 December · 17:30"},
                             "sound": "default", "badge": 1, "thread-id": "shop-1", "interruption-level": "time-sensitive"},
                     "type": "new_booking", "shop_id": "1"}
-            done = subprocess.run(["xcrun", "simctl", "push", "booted", "app.bookci.mobile", "-"], input=json.dumps(note).encode(),
-                                  capture_output=True)
-            self.answer(done.stdout + done.stderr, "text/plain")
+            # The test names its own simulator: several can be running, and "booted" would pick any of them.
+            device = re.search(r"[?&]device=([0-9A-Fa-f-]{36})(?:&|$)", self.path)
+            to = device.group(1) if device else "booted"
+            try:
+                done = subprocess.run(["xcrun", "simctl", "push", to, "app.bookci.mobile", "-"],
+                                      input=json.dumps(note).encode(), capture_output=True)
+                code, said = done.returncode, (done.stdout + done.stderr).decode().strip()
+            except OSError as e:                # not on a Mac
+                code, said = 1, type(e).__name__
+            print("push to", to, "->", code, said, flush=True)
+            self.answer(said.encode(), "text/plain", status=200 if code == 0 else 500)
         elif path == "/client/login":
             self.answer(page("Client login", f'<p id="agent">Agent: {self.headers.get("User-Agent")}</p>'
                              f'<p>Asked for: {self.headers.get("Accept-Language")}</p><p id="lang"></p>'
                              '<a href="tel:+34600000000">Call</a>', dark=False,
-                             script="document.getElementById('lang').textContent='Language: '+navigator.language;"))
+                             script="document.getElementById('lang').textContent='Language: '+navigator.language+' · History: '+history.length;"))
         elif path.startswith("/b/"):
             self.answer(page("Example business page", "<p>Services</p>", dark=False))
         elif path.endswith("/qr.pdf"):
@@ -113,7 +129,7 @@ class Pages(BaseHTTPRequestHandler):
                              f'<form action="{path}/qr.pdf" target="_blank"><input type="hidden" name="who" value="store">'
                              '<button>QR sheet</button></form>'
                              '<a href="/b/example" target="_blank">Preview my business</a>'
-                             '<a href="/slow">Slow page</a><a href="http://127.0.0.1:1/">Server that is down</a>'
+                             '<a href="/slow">Slow page</a><a href="https://127.0.0.1:1/">Server that is down</a>'
                              '<div style="height:900px"></div><p>End of the page</p>', script=ASK_FOR_ALERTS),
                         extra=[("Set-Cookie", "unlocked=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600")])
         elif path == "/slow":
@@ -123,4 +139,32 @@ class Pages(BaseHTTPRequestHandler):
             self.answer(b"ok", "text/plain")
 
 
-ThreadingHTTPServer(("127.0.0.1", PORT), Pages).serve_forever()
+class Quiet(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        pass                                    # a page that was left closes its connection: not worth a trace
+
+
+class Secure(Quiet):
+    """https; the handshake is made in the connection's own thread, so one slow client holds up nobody."""
+
+    def finish_request(self, request, client_address):
+        try:
+            request = self.tls.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError) as e:
+            print("handshake failed:", type(e).__name__, getattr(e, "reason", "") or "", flush=True)
+            return
+        super().finish_request(request, client_address)
+
+
+if CERT:
+    secure = Secure(("127.0.0.1", PORT), Pages)
+    secure.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    secure.tls.load_cert_chain(CERT[0], CERT[1])
+    threading.Thread(target=Quiet(("127.0.0.1", PORT - 1), Pages).serve_forever, daemon=True).start()
+    print(f"https on {PORT}, http on {PORT - 1}", flush=True)
+    secure.serve_forever()
+else:
+    print(f"http on {PORT}", flush=True)
+    Quiet(("127.0.0.1", PORT), Pages).serve_forever()

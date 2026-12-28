@@ -32,8 +32,12 @@ final class AppTests: XCTestCase {
         expect("Client login")
         XCTAssertTrue(text("Agent:").label.contains("BookCiApp/iOS"), text("Agent:").label)
         picture("client login")
-        swipeBack()
-        XCTAssertTrue(button("I'm a Client").waitForExistence(timeout: 15), "the swipe goes back to the first screen")
+        let before = text("History:").label          // how many pages the web view has to go back to
+        swipeBack(quick: true)
+        if !button("I'm a Client").waitForExistence(timeout: 8) {
+            XCTContext.runActivity(named: "the quick swipe did nothing, a slow one follows") { _ in swipeBack(quick: false) }
+        }
+        XCTAssertTrue(button("I'm a Client").waitForExistence(timeout: 15), "the swipe goes back to the first screen (" + before + ")")
     }
 
     func test03WorkerSignsInAndIsRemembered() {
@@ -190,9 +194,18 @@ final class AppTests: XCTestCase {
 
     /// Asks the stand-in to hand the simulator an alert, as Apple's service would.
     private func sendAlert() {
-        let done = expectation(description: "push")
-        URLSession.shared.dataTask(with: URL(string: "http://127.0.0.1:8099/push")!) { _, _, _ in done.fulfill() }.resume()
-        wait(for: [done], timeout: 60)
+        let device = ProcessInfo.processInfo.environment["SIMULATOR_UDID"] ?? ""
+        let answer = Answer()
+        // The stand-in answers on plain http for this call, and on https as for the app.
+        for address in ["http://127.0.0.1:8098/push", "https://127.0.0.1:8099/push"] where answer.status != 200 {
+            let done = expectation(description: "push")
+            URLSession.shared.dataTask(with: URL(string: address + "?device=" + device)!) { _, reply, _ in
+                answer.status = (reply as? HTTPURLResponse)?.statusCode ?? 0
+                done.fulfill()
+            }.resume()
+            wait(for: [done], timeout: 60)
+        }
+        XCTAssertEqual(answer.status, 200, "the stand-in handed the alert to this simulator")
     }
 
     private func startClean() {
@@ -228,9 +241,16 @@ final class AppTests: XCTestCase {
 
     private func closeShare() {
         let sheet = app.otherElements["ActivityListView"]
-        let close = sheet.buttons["Close"].exists ? sheet.buttons["Close"] : sheet.buttons["header.closeButton"]
-        if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() }
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        for close in [sheet.buttons["Close"], sheet.buttons["header.closeButton"]] where close.exists && close.isHittable {
+            close.tap()
+            if sheet.waitForNonExistence(timeout: 5) { return }
+        }
+        // No button (the small card of newer iPhones, the bubble of an iPad): a tap beside it, below or above.
+        for beside in [0.95, 0.04] where sheet.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: beside)).tap()
+            if sheet.waitForNonExistence(timeout: 5) { return }
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "the share sheet closes")
     }
 
     private var closeButton: XCUIElement { app.navigationBars.buttons.matching(NSPredicate(format: "label ==[c] 'close'")).firstMatch }
@@ -240,13 +260,20 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(app.navigationBars.firstMatch.waitForNonExistence(timeout: 10))
     }
 
-    private func swipeBack() {
-        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+    /// A thumb that comes in from the left edge of the screen.
+    private func swipeBack(quick: Bool) {
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: quick ? 0.0 : 0.01, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5))
+        if quick {
+            edge.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+        } else {
+            edge.press(forDuration: 0.2, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
     }
 
     private func element(_ kind: XCUIElementQuery, _ label: String) -> XCUIElement {
-        kind.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
+        // [c]: a heading a page writes in capitals by its style is read out in capitals too
+        kind.matching(NSPredicate(format: "label CONTAINS[c] %@", label)).firstMatch
     }
 
     private func button(_ label: String) -> XCUIElement { element(app.webViews.buttons, label) }
@@ -263,6 +290,11 @@ final class AppTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+}
+
+/// What the stand-in answered; written by the network's thread, read by the test's after it waited.
+private final class Answer: @unchecked Sendable {
+    var status = 0
 }
 
 /// Looks at the real site: the first screen and the public log-in page for clients. Nothing is sent.

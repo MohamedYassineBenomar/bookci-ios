@@ -57,14 +57,18 @@ jobs:
         run: |
           set -o pipefail
           tests/use_stand_in.sh
+          tests/test_certs.sh build/tls
           npx cap sync ios
-          python3 tests/stand_in.py 8099 > out/stand_in.log 2>&1 &
+          python3 tests/stand_in.py 8099 build/tls/server.pem build/tls/server.key > out/stand_in.log 2>&1 &
           status=0
           for device in "iPhone 17" "iPad (A16)"; do
+            id=$(xcrun simctl list devices available -j | python3 tests/simulator_id.py "$device" 26.5)
             xcrun simctl shutdown all || true
-            xcrun simctl boot "$device" && xcrun simctl bootstatus "$device" -b > /dev/null
+            xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+            # The stand-in is https, as the real site: the simulator has to know who signed its certificate.
+            xcrun simctl keychain "$id" add-root-cert build/tls/ca.pem
             name=$(echo "$device" | tr -cd 'A-Za-z0-9')
-            xcodebuild test -project ios/App/App.xcodeproj -scheme App -destination "platform=iOS Simulator,name=$device,OS=26.5" \
+            xcodebuild test -project ios/App/App.xcodeproj -scheme App -destination "id=$id" \
               -clonedSourcePackagesDirPath ~/spm -derivedDataPath build/dd -resultBundlePath "out/$name.xcresult" \
               -only-testing:AppUITests/AppTests CODE_SIGN_IDENTITY=- 2>&1 | tee "out/$name.log" | grep -E "error:|Test Case.*(passed|failed)|\*\* |Executed" || status=1
           done
@@ -76,6 +80,7 @@ jobs:
             name=$(basename "$r" .xcresult)
             xcrun xcresulttool export attachments --path "$r" --output-path "out/pictures/$name" || true
           done
+          find out/pictures -name "*.mp4" -delete || true
           rm -rf out/*.xcresult
       - uses: actions/upload-artifact@v5
         if: always()
