@@ -128,7 +128,7 @@ final class AppTests: XCTestCase {
         picture("no connection")
         XCTAssertEqual(standIn("up"), 200, "the stand-in is back")
         button("Retry Connection").tap()
-        expect("Staff dashboard", within: 30)
+        expect("Staff dashboard")
     }
 
     func test08ScanWithoutACamera() {
@@ -337,7 +337,9 @@ final class AppTests: XCTestCase {
     private func link(_ label: String) -> XCUIElement { element(app.webViews.links, label) }
     private func text(_ label: String) -> XCUIElement { element(app.webViews.staticTexts, label) }
 
-    private func expect(_ heading: String, within seconds: TimeInterval = 20) {
+    // 45 s: a simulator that was just started was seen to take 12 s between asking whether the server
+    // is there and asking for the page (run of 28 Dec 2026); the page itself is there in a second.
+    private func expect(_ heading: String, within seconds: TimeInterval = 45) {
         XCTAssertTrue(text(heading).waitForExistence(timeout: seconds), heading + " is shown")
         // The first screen lists a remembered "Owner Dashboard" too: only the page itself has "Log out".
         if heading.lowercased().hasSuffix("dashboard") {

@@ -65,12 +65,14 @@ jobs:
             id=$(xcrun simctl list devices available -j | python3 tests/simulator_id.py "$device" 26.5)
             xcrun simctl shutdown all || true
             xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b > /dev/null
+            # A test that fails is run once more: a simulator that was just started can take ten seconds
+            # and more to open a connection, and then a page is late although nothing is wrong with the app.
             # The stand-in is https, as the real site: the simulator has to know who signed its certificate.
             xcrun simctl keychain "$id" add-root-cert build/tls/ca.pem
             name=$(echo "$device" | tr -cd 'A-Za-z0-9')
             xcodebuild test -project ios/App/App.xcodeproj -scheme App -destination "id=$id" \
               -clonedSourcePackagesDirPath ~/spm -derivedDataPath build/dd -resultBundlePath "out/$name.xcresult" \
-              -only-testing:AppUITests/AppTests CODE_SIGN_IDENTITY=- 2>&1 | tee "out/$name.log" | grep -E "error:|Test Case.*(passed|failed)|\*\* |Executed" || status=1
+              -only-testing:AppUITests/AppTests -retry-tests-on-failure -test-iterations 2 CODE_SIGN_IDENTITY=- 2>&1 | tee "out/$name.log" | grep -E "error:|Test Case.*(passed|failed)|\*\* |Executed" || status=1
           done
           exit $status
       - name: Pictures
