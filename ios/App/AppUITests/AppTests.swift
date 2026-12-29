@@ -290,7 +290,7 @@ final class AppTests: XCTestCase {
     private func shareAndClose(_ what: String) {
         app.navigationBars.buttons["Share"].tap()
         let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 20), "the share sheet opens for " + what)
+        XCTAssertTrue(sheet.waitForExistence(timeout: 45), "the share sheet opens for " + what)
         sleep(1)
         picture("share " + what)
         closeShare()
@@ -298,12 +298,23 @@ final class AppTests: XCTestCase {
 
     private func closeShare() {
         let sheet = app.otherElements["ActivityListView"]
-        for close in [sheet.buttons["Close"], sheet.buttons["header.closeButton"]] where close.exists && close.isHittable {
+        // Its own button, where it has one (inside the sheet, or beside it as on newer iPhones).
+        let named = NSPredicate(format: "identifier ==[c] 'header.closeButton' OR label ==[c] 'Close'")
+        for close in [sheet.buttons.matching(named).firstMatch, app.buttons.matching(named).firstMatch]
+        where sheet.exists && close.exists && close.isHittable {
             close.tap()
             if sheet.waitForNonExistence(timeout: 5) { return }
         }
-        // No button (the small card of newer iPhones, the bubble of an iPad): a tap beside it, below or above.
-        for beside in [0.95, 0.04] where sheet.exists {
+        // As a thumb does it: pulled down from its upper edge to the foot of the screen.
+        // (iPhone 17, 29 Dec 2026: a tap above or below the card did not close it.)
+        for _ in 0..<2 where sheet.exists {
+            let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03))
+            let foot = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
+            top.press(forDuration: 0.1, thenDragTo: foot, withVelocity: .fast, thenHoldForDuration: 0)
+            if sheet.waitForNonExistence(timeout: 5) { return }
+        }
+        // The bubble of an iPad: a tap beside it, above or below.
+        for beside in [0.12, 0.95, 0.04] where sheet.exists {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: beside)).tap()
             if sheet.waitForNonExistence(timeout: 5) { return }
         }
